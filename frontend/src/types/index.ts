@@ -4,7 +4,6 @@ export type PageType =
   | 'product'
   | 'builder'
   | 'checkout'
-  | 'about'
   | 'lookbook'
   | 'faqs';
 

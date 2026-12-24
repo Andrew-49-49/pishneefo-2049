@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { ShopProvider, useShop } from './context/ShopContext';
-import { LanguageProvider } from './i18n/LanguageContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -11,10 +11,12 @@ import { ShopPage } from './pages/ShopPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { BuilderPage } from './pages/BuilderPage';
 import { CheckoutPage } from './pages/CheckoutPage';
-import { AboutPage } from './pages/AboutPage';
 import { FaqsPage } from './pages/FaqsPage';
 import { LookbookPage } from './pages/LookbookPage';
 // โหลดแยก chunk — ลูกค้าหน้าร้านจะไม่ต้องดาวน์โหลดโค้ดหลังบ้านเลย
+import { RequireAdmin } from './admin-studio/AdminGate';
+const LoginPage = lazy(() => import('./admin-studio/LoginPage').then((m) => ({ default: m.LoginPage })));
+const AdminStudio = lazy(() => import('./admin-studio/AdminStudio').then((m) => ({ default: m.AdminStudio })));
 const AdminApp = lazy(() => import('./admin/AdminApp').then((m) => ({ default: m.AdminApp })));
 
 const MainContent: React.FC = () => {
@@ -23,7 +25,6 @@ const MainContent: React.FC = () => {
     : activePage === 'product' ? <ProductDetailPage />
     : activePage === 'builder' ? <BuilderPage />
     : activePage === 'checkout' ? <CheckoutPage />
-    : activePage === 'about' ? <AboutPage />
     : activePage === 'faqs' ? <FaqsPage />
     : activePage === 'lookbook' ? <LookbookPage />
     : <ShopPage />;
@@ -48,14 +49,15 @@ const MainContent: React.FC = () => {
  *   /admin              — ต้องตั้ง SPA fallback ที่ host ก่อน
  *   /#admin/dashboard   — ใช้ได้ทันทีบน static host ทุกเจ้า ไม่ต้องตั้งค่าอะไร
  */
-const isAdminUrl = () =>
-  window.location.pathname.replace(/\/+$/, '') === '/admin' || window.location.hash.startsWith('#admin');
+const isStudioUrl = () => /^\/admin(\/login)?$/.test(window.location.pathname.replace(/\/+$/, '')) && !window.location.hash.startsWith('#admin');
+const isAdminUrl = () => window.location.hash.startsWith('#admin') || /^\/admin(\/login)?$/.test(window.location.pathname.replace(/\/+$/, ''));
 
 export default function App() {
   const [admin, setAdmin] = useState(isAdminUrl);
+  const [studio, setStudio] = useState(isStudioUrl);
 
   useEffect(() => {
-    const sync = () => setAdmin(isAdminUrl());
+    const sync = () => { setAdmin(isAdminUrl()); setStudio(isStudioUrl()); };
     window.addEventListener('hashchange', sync);
     window.addEventListener('popstate', sync);
     return () => {
@@ -73,7 +75,13 @@ export default function App() {
           </div>
         }
       >
-        <AdminApp />
+        {!studio ? <AdminApp /> : (
+          <LanguageProvider>
+            {window.location.pathname.replace(/\/+$/, '') === '/admin/login'
+              ? <LoginPage />
+              : <RequireAdmin><AdminStudio /></RequireAdmin>}
+          </LanguageProvider>
+        )}
       </Suspense>
     );
   }
