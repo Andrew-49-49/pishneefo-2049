@@ -3,11 +3,11 @@ import { ChevronDown, ChevronRight, Minus, Plus, RefreshCw, ShieldCheck, Shoppin
 import { useShop } from '../context/ShopContext';
 import { CHARM_PRODUCTS } from '../data/mockData';
 import { useCurrency } from '../context/CurrencyContext';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export const ProductDetailPage: React.FC = () => {
   const { selectedProductId, navigateTo, addToCart } = useShop();
-  const { t } = useLanguage();
+  const { t, tBadge } = useLanguage();
   const { formatPrice } = useCurrency();
   const product = CHARM_PRODUCTS.find((item) => item.id === selectedProductId) || CHARM_PRODUCTS[0];
   const images = product.gallery?.length ? product.gallery : [product.image];
@@ -30,8 +30,8 @@ export const ProductDetailPage: React.FC = () => {
     <div className="bg-gradient-to-b from-sky-50/50 via-white to-white min-h-screen">
       <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-10">
         <div className="flex items-center gap-2 text-[11px] text-slate-400 mb-8 overflow-hidden">
-          <button onClick={() => navigateTo('home')} className="hover:text-sky-700 shrink-0">{t('product.home')}</button><ChevronRight className="w-3 h-3 shrink-0" />
-          <button onClick={() => navigateTo('shop')} className="hover:text-sky-700 shrink-0">{t('product.collection')}</button><ChevronRight className="w-3 h-3 shrink-0" />
+          <button onClick={() => navigateTo('home')} className="hover:text-sky-700 shrink-0">{t('productDetail.home')}</button><ChevronRight className="w-3 h-3 shrink-0" />
+          <button onClick={() => navigateTo('shop')} className="hover:text-sky-700 shrink-0">{t('productDetail.collection')}</button><ChevronRight className="w-3 h-3 shrink-0" />
           <span className="text-sky-950 truncate">{product.name}</span>
         </div>
 
@@ -50,14 +50,14 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           <div className="lg:sticky lg:top-[130px] rounded-[30px] bg-white border border-sky-100 p-6 sm:p-8 shadow-[0_20px_60px_rgba(14,165,233,0.08)]">
-            {product.badge && <span className="inline-block rounded-full bg-sky-950 text-white text-[9px] font-bold tracking-wider px-3 py-1.5 mb-4">{product.badge}</span>}
+            {product.badge && <span className="inline-block rounded-full bg-sky-950 text-white text-[9px] font-bold tracking-wider px-3 py-1.5 mb-4">{tBadge(product.badge)}</span>}
             <h1 className="font-serif text-3xl sm:text-4xl leading-tight text-sky-950">{product.name}</h1>
             <div className="mt-4 flex items-center gap-3"><span className="text-xl font-bold text-sky-800">{formatPrice(product.price)}</span>{product.originalPrice && <span className="text-sm text-slate-400 line-through">{formatPrice(product.originalPrice)}</span>}</div>
             <p className="mt-5 text-sm leading-7 text-slate-600">{product.shortDescription || product.description}</p>
-            <div className="mt-5 text-xs text-slate-400">SKU: {product.sku || 'P2049-IC'} · {product.stock && product.stock > 0 ? `${product.stock} ${t('product.stock')}` : t('product.contact')}</div>
+            <div className="mt-5 text-xs text-slate-400">{t('productDetail.sku')}: {product.sku || 'P2049-IC'} · {product.stock && product.stock > 0 ? t('productDetail.stock', { n: product.stock }) : t('productDetail.contact')}</div>
 
             <div className="mt-7">
-              <div className="text-[10px] font-bold tracking-[0.14em] text-sky-950 mb-2 uppercase">{t('product.quantity')}</div>
+              <div className="text-[10px] font-bold tracking-[0.14em] text-sky-950 mb-2 uppercase">{t('productDetail.quantity')}</div>
               <div className="inline-flex rounded-full border border-sky-200 h-11 overflow-hidden bg-sky-50/50">
                 <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-11 grid place-items-center hover:bg-sky-100"><Minus className="w-4 h-4" /></button>
                 <span className="w-12 grid place-items-center text-sm font-semibold">{quantity}</span>
@@ -66,33 +66,33 @@ export const ProductDetailPage: React.FC = () => {
             </div>
 
             <button onClick={() => addToCart(product, quantity)} className="mt-6 w-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white py-4 text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_14px_30px_rgba(14,165,233,0.25)] hover:from-sky-700 hover:to-cyan-600">
-              <ShoppingBag className="w-4 h-4" /> {t('product.add')} — {formatPrice(product.price * quantity)}
+              <ShoppingBag className="w-4 h-4" /> {t('productDetail.add')} — {formatPrice(product.price * quantity)}
             </button>
-            <button onClick={buyNow} className="mt-3 w-full rounded-full border border-sky-300 text-sky-800 py-4 text-xs font-bold tracking-[0.12em] uppercase hover:bg-sky-50">{t('product.buy')}</button>
+            <button onClick={buyNow} className="mt-3 w-full rounded-full border border-sky-300 text-sky-800 py-4 text-xs font-bold tracking-[0.12em] uppercase hover:bg-sky-50">{t('productDetail.buy')}</button>
 
             <div className="grid sm:grid-cols-3 gap-3 mt-7 py-5 border-y border-sky-100 text-center">
-              <div className="text-[11px] text-slate-600"><Truck className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('product.shipping')}</div>
-              <div className="text-[11px] text-slate-600"><RefreshCw className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('product.exchange')}</div>
-              <div className="text-[11px] text-slate-600"><ShieldCheck className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('product.care')}</div>
+              <div className="text-[11px] text-slate-600"><Truck className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('productDetail.shipping')}</div>
+              <div className="text-[11px] text-slate-600"><RefreshCw className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('productDetail.exchange')}</div>
+              <div className="text-[11px] text-slate-600"><ShieldCheck className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('productDetail.care')}</div>
             </div>
 
             <div className="mt-4 border-b border-sky-100">
               <button onClick={() => setOpen(open === 'details' ? null : 'details')} className="w-full py-4 flex justify-between text-xs font-bold uppercase tracking-[0.08em] text-sky-950">
-                {t('product.details')} <ChevronDown className={`w-4 h-4 transition ${open === 'details' ? 'rotate-180' : ''}`} />
+                {t('productDetail.details')} <ChevronDown className={`w-4 h-4 transition ${open === 'details' ? 'rotate-180' : ''}`} />
               </button>
-              {open === 'details' && <div className="pb-5 text-sm text-slate-600 leading-7"><p>{product.description}</p><p className="mt-3">Italian Charm uses modular links so you can rearrange and expand your bracelet over time. Actual color may vary slightly by screen and lighting.</p></div>}
+              {open === 'details' && <div className="pb-5 text-sm text-slate-600 leading-7"><p>{product.description}</p><p className="mt-3">{t('productDetail.detailsNote')}</p></div>}
             </div>
             <div className="border-b border-sky-100">
               <button onClick={() => setOpen(open === 'shipping' ? null : 'shipping')} className="w-full py-4 flex justify-between text-xs font-bold uppercase tracking-[0.08em] text-sky-950">
-                {t('product.delivery')} <ChevronDown className={`w-4 h-4 transition ${open === 'shipping' ? 'rotate-180' : ''}`} />
+                {t('productDetail.delivery')} <ChevronDown className={`w-4 h-4 transition ${open === 'shipping' ? 'rotate-180' : ''}`} />
               </button>
-              {open === 'shipping' && <div className="pb-5 text-sm text-slate-600 leading-7">Delivery is typically 1–5 business days depending on location. Unused eligible items can be requested for exchange within 7 days.</div>}
+              {open === 'shipping' && <div className="pb-5 text-sm text-slate-600 leading-7">{t('productDetail.deliveryText')}</div>}
             </div>
           </div>
         </div>
 
         <section className="mt-20 pt-12 border-t border-sky-100">
-          <div className="text-center"><p className="text-[10px] tracking-[0.2em] font-bold text-sky-500">{t('product.relatedKicker')}</p><h2 className="font-serif text-3xl sm:text-4xl mt-2 text-sky-950">{t('product.related')}</h2></div>
+          <div className="text-center"><p className="text-[10px] tracking-[0.2em] font-bold text-sky-500">{t('productDetail.relatedKicker')}</p><h2 className="font-serif text-3xl sm:text-4xl mt-2 text-sky-950">{t('productDetail.related')}</h2></div>
           <div className="mt-9 grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
             {related.map((item) => (
               <article key={item.id} className="group">

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { PageType, Charm, CartItem, CustomBracelet, CategoryType, MaterialType, PriceRangeType } from '../types';
 import { CHARM_PRODUCTS } from '../data/mockData';
 import { useCurrency } from './CurrencyContext';
-import { useLanguage } from '../i18n/LanguageContext';
+import { useLanguage } from '../context/LanguageContext';
 
 interface ShopContextType {
   activePage: PageType;
@@ -55,7 +55,6 @@ const routeFor = (page: PageType, product?: Charm) => {
     case 'shop': return '/products';
     case 'product': return `/products/${product?.slug || product?.id || 'beach-memory-italian-charm'}/`;
     case 'checkout': return '/checkout';
-    case 'about': return '/about';
     case 'faqs': return '/support';
     case 'lookbook': return '/journal';
     case 'builder': return '/custom-bracelet';
@@ -73,7 +72,6 @@ const resolveRoute = (pathname: string) => {
     return { page: 'product' as PageType, productId: product?.id || CHARM_PRODUCTS[0].id };
   }
   if (clean === '/checkout' || clean === '/thanh-toan') return { page: 'checkout' as PageType };
-  if (clean === '/about' || clean === '/ve-chung-minh') return { page: 'about' as PageType };
   if (clean === '/support' || clean === '/cham-soc-khach-hang') return { page: 'faqs' as PageType };
   if (clean === '/journal') return { page: 'lookbook' as PageType };
   if (clean === '/custom-bracelet' || clean === '/tao-vong-tay') return { page: 'builder' as PageType };
@@ -128,7 +126,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       return [...prev, { id: `cart-${Date.now()}-${Math.random()}`, type: 'charm', charm, quantity, unitPrice: charm.price }];
     });
-    showNotification(`${charm.name} · ${t('shop.add')}`);
+    showNotification(`${charm.name} · ${t('products.add')}`);
     setIsCartOpen(true);
   };
 
@@ -136,7 +134,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const charmsCost = bracelet.links.reduce((sum, link) => sum + (link.charm?.price || 0), 0);
     const unitPrice = bracelet.basePrice + charmsCost;
     setCart((prev) => [...prev, { id: `cart-bracelet-${Date.now()}`, type: 'custom-bracelet', customBracelet: { ...bracelet }, quantity: 1, unitPrice }]);
-    showNotification(`${t('builder.addCart')} · ${formatPrice(unitPrice)}`);
+    showNotification(`${t('customizer.addToCart')} · ${formatPrice(unitPrice)}`);
     setIsCartOpen(true);
   };
 
@@ -153,7 +151,7 @@ export const ShopProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setBuilderBracelet((prev) => ({
       ...prev,
       linkCount: count,
-      sizeLabel: `${count} ${t('builder.links')}`,
+      sizeLabel: `${count} ${t('customizer.links')}`,
       links: Array.from({ length: count }, (_, index) => prev.links[index] || { position: index, charm: null }),
     }));
   };

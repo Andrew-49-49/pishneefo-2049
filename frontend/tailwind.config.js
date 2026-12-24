@@ -4,6 +4,14 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Editorial boutique tokens (Home redesign) — reuse these on every page.
+        paper: '#FAF8F4',
+        stonewarm: '#F1ECE2',
+        cobalt: { DEFAULT: '#0E2F6B', deep: '#091E46' },
+        skybrand: '#A7D8F7',
+        sunbrand: '#F4D03F',
+        inkmuted: '#526075',
+        hairline: '#D8D1C4',
         // Brand blues (ported verbatim from the former CDN config in index.html)
         sky: {
           50: '#F5FBFF', 100: '#E5F5FF', 200: '#C9E9FB', 300: '#A0D5F5',
@@ -18,6 +26,12 @@ export default {
           400: '#FFD43B', 500: '#F5C514', 600: '#D8A900', 700: '#AF8600',
           800: '#866600', 900: '#654D00', 950: '#3A2D00',
         },
+      },
+      fontFamily: {
+        serif: ['"Instrument Serif"', '"IBM Plex Sans Thai"', '"Noto Sans Lao"', 'Georgia', 'serif'],
+        display: ['"Instrument Serif"', '"IBM Plex Sans Thai"', '"Noto Sans Lao"', 'Georgia', 'serif'],
+        sans: ['Inter', '"IBM Plex Sans Thai"', '"Noto Sans Lao"', 'sans-serif'],
+        mono: ['"JetBrains Mono"', '"IBM Plex Sans Thai"', '"Noto Sans Lao"', 'monospace'],
       },
     },
   },
