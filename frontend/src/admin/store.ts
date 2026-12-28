@@ -5,7 +5,7 @@ import { ProductInput, api } from './api';
 /**
  * แคชฝั่ง client ของภาพรวมข้อมูลทั้งก้อน
  *
- * แหล่งความจริงอยู่ที่ SQLite บนเซิร์ฟเวอร์ ไฟล์นี้เก็บแค่สำเนาไว้ให้หน้าจอวาดเร็ว
+ * แหล่งความจริงอยู่ที่ PostgreSQL บนเซิร์ฟเวอร์ ไฟล์นี้เก็บแค่สำเนาไว้ให้หน้าจอวาดเร็ว
  * ทุกฟังก์ชันที่แก้ข้อมูลจะยิง API ก่อน แล้วค่อยดึงภาพรวมใหม่มาทับ —
  * ไม่มีการแก้แคชเองแบบ optimistic เพราะถ้าเซิร์ฟเวอร์ปฏิเสธ หน้าจอจะโกหกผู้ใช้ทันที
  */
@@ -67,6 +67,8 @@ export const deleteProduct = (id: string) => after(api.products.remove(id));
 
 export const patchOrder = (id: string, fields: { status?: OrderStatus; internalNote?: string }) =>
   after(api.orders.patch(id, fields));
+
+export const saveBraceletBase = (finishId: string, stock: number | null) => after(api.braceletBases.save(finishId, { stock }));
 
 export const createArticle = (input: Omit<JournalArticle, 'id'>) => after(api.journal.create(input));
 export const updateArticle = (id: string, input: Omit<JournalArticle, 'id'>) => after(api.journal.update(id, input));

@@ -1,0 +1,13 @@
+
+# local backups, logs, build output
+backups/
+*.log
+dist/
+node_modules/
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+.DS_Store

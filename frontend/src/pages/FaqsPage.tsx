@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { ChevronDown, MessageCircleQuestion, Ruler, ShieldCheck, Truck } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useStorefrontData } from '../context/StorefrontContext';
 
 export const FaqsPage: React.FC = () => {
   const { t, messages } = useLanguage();
-  const faqs = messages.support.faqs;
+  const { faq } = useStorefrontData();
+  // FAQ text is managed in Admin (single language); localized defaults are shown only if none has been published
+  const faqs = faq.length ? faq.map((f) => ({ q: f.question, a: f.answer })) : messages.support.faqs;
   const aside = [[Ruler, t('support.sizing'), t('support.sizingDesc')], [Truck, t('support.delivery'), t('support.deliveryDesc')], [ShieldCheck, t('support.care'), t('support.careDesc')]];
   const [open, setOpen] = useState(0);
 

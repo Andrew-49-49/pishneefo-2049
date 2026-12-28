@@ -1,6 +1,9 @@
 import React, { useCallback, useRef, useState } from 'react';
-import { CURRENCY_OPTIONS, CurrencyProvider, useCurrency } from '../context/CurrencyContext';
-import { SEED_ORDERS, SEED_PRODUCTS, StudioOrder, StudioProduct } from './data';
+import { api, ProductInput } from '../admin/api';
+import type { CategoryType, MaterialType } from '../types';
+import { useStudioData } from './useStudioData';
+import { StorefrontProvider } from '../context/StorefrontContext';
+import { CurrencyProvider, useCurrency } from '../context/CurrencyContext';
 import { OrdersView } from './OrdersView';
 import { ProductsView } from './ProductsView';
 import { Emblem, labelCls } from './ui';
@@ -13,27 +16,24 @@ const SECTIONS: { id: SectionId; nav: string; eyebrow: string; title: string }[]
   { id: 'orders', nav: 'Orders', eyebrow: '01 / Order Fulfillment', title: 'Customer Orders' },
   { id: 'products', nav: 'Products', eyebrow: '02 / Catalog Management', title: 'Italian Charms Inventory' },
 ];
-const USD_TO_VND = 26000; // CurrencyContext converts from VND
 
 const Studio: React.FC = () => {
-  const { currency, setCurrency, formatPrice } = useCurrency();
+  const { currency, setCurrency, formatPrice, options: CURRENCY_OPTIONS } = useCurrency();
   const { t } = useLanguage();
-  const money = useCallback((usd: number) => formatPrice(usd * USD_TO_VND), [formatPrice]);
 
   const [section, setSection] = useState<SectionId>('orders');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [orders, setOrders] = useState<StudioOrder[]>(SEED_ORDERS);
-  const [products, setProducts] = useState<StudioProduct[]>(SEED_PRODUCTS);
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState('');
   const timer = useRef<number | undefined>(undefined);
 
-  const toast = (msg: string) => {
+  const toast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setToastMsg(''), 2200);
-  };
+    timer.current = window.setTimeout(() => setToastMsg(''), 2800);
+  }, []);
+  const { loaded, error, reload, run, rawProducts, products, orders } = useStudioData(toast);
   const current = SECTIONS.find((s) => s.id === section)!;
   const pending = orders.filter((o) => o.status === 'Pending').length;
   const badge: Record<SectionId, number> = { orders: pending, products: products.length };
@@ -80,21 +80,46 @@ const Studio: React.FC = () => {
           <button type="button" onClick={() => { setSection('products'); setEditingId(null); setFormOpen(true); }} className="bg-cobalt hover:bg-cobalt-deep text-paper px-4 sm:px-5 py-2.5 text-[11px] font-mono uppercase tracking-[0.14em] transition-colors">+ Add Product</button>
         </header>
 
-        {section === 'orders' && (
-          <OrdersView orders={orders} money={money} toast={toast}
-            onUpdate={(id, patch) => setOrders((list) => list.map((o) => (o.id === id ? { ...o, ...patch } : o)))} />
+        {error && (
+          <div role="alert" className="px-4 sm:px-8 py-4 border-b border-hairline text-xs text-red-800 flex items-center justify-between gap-4">
+            <span>{error}</span>
+            <button type="button" onClick={() => void reload()} className="border border-hairline hover:border-cobalt px-3 py-1.5 font-mono uppercase text-cobalt">Retry</button>
+          </div>
         )}
-        {section === 'products' && (
-          <ProductsView products={products} money={money} formOpen={formOpen} editingId={editingId}
+        {!loaded && !error && <div role="status" className="px-4 sm:px-8 py-16 text-center font-mono text-xs text-inkmuted">Loading…</div>}
+        {loaded && section === 'orders' && (
+          <OrdersView orders={orders} money={formatPrice}
+            onUpdate={(id, patch, code) => run(() => api.orders.patch(id, patch), `Updated #${code}`)} />
+        )}
+        {loaded && section === 'products' && (
+          <ProductsView products={products} money={formatPrice} formOpen={formOpen} editingId={editingId}
             onEdit={(id) => { setEditingId(id); setFormOpen(true); }}
             onCloseForm={() => setFormOpen(false)}
-            onSave={(p, isNew) => {
-              setProducts((list) => (isNew ? [p, ...list] : list.map((x) => (x.id === p.id ? p : x))));
-              toast(`${isNew ? 'Added' : 'Updated'} "${p.name}"`);
-              setFormOpen(false);
+            onSave={async (p, isNew) => {
+              // keep the fields this form does not edit (description, gallery, sale price, …)
+              const current = rawProducts.find((x) => x.id === p.id);
+              const gallery = current?.gallery ?? [];
+              const input: ProductInput = {
+                ...(current ?? { active: true, gallery: [] }),
+                name: p.name, sku: p.sku, badge: p.badge, price: p.price, stock: p.stock, image: p.image,
+                category: p.category as CategoryType, material: p.finish as MaterialType,
+                gallery: current?.image === p.image ? gallery : [p.image, ...gallery.slice(1)],
+              };
+              if (await run(() => (isNew ? api.products.create(input) : api.products.update(p.id, input)), `${isNew ? 'Added' : 'Updated'} "${p.name}"`)) setFormOpen(false);
             }}
-            onDelete={(id) => { setProducts((l) => l.filter((p) => p.id !== id)); toast('Product removed'); }}
-            onStock={(id, d) => setProducts((l) => l.map((p) => (p.id === id ? { ...p, stock: Math.max(0, p.stock + d) } : p)))} />
+            onDelete={(id) => {
+              const name = products.find((p) => p.id === id)?.name;
+              if (window.confirm(`Delete "${name}"? This cannot be undone.`)) void run(() => api.products.remove(id), 'Product removed');
+            }}
+            onStock={(id, d) => void run(() => api.products.patch(id, { stockDelta: d }), 'Stock updated')}
+            onUpload={async (file) => {
+              try {
+                return (await api.uploads.image(file)).url;
+              } catch (err) {
+                toast(err instanceof Error ? err.message : 'Upload failed');
+                return null;
+              }
+            }} />
         )}
       </main>
 
@@ -104,5 +129,5 @@ const Studio: React.FC = () => {
 };
 
 export const AdminStudio: React.FC = () => (
-  <CurrencyProvider><Studio /></CurrencyProvider>
+  <StorefrontProvider><CurrencyProvider><Studio /></CurrencyProvider></StorefrontProvider>
 );

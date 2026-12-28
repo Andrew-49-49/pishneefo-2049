@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Database, Download, KeyRound, RotateCcw, Sparkles, Trash2, TriangleAlert, Upload } from 'lucide-react';
-import { clearDemoData, exportData, importData, resetData, restoreDemoData, saveSettings, useDB } from '../store';
+import { clearDemoData, exportData, importData, resetData, restoreDemoData, saveBraceletBase, saveSettings, useDB } from '../store';
 import { changePassword } from '../auth';
 import { formatMoney, formatNumber } from '../format';
 import { Button, Card, CardHeader, ConfirmDialog, Field, Input, useAction } from '../ui';
@@ -127,6 +127,30 @@ export const SettingsPage: React.FC<{ currency: string }> = ({ currency }) => {
         </div>
       </Card>
 
+      {/* สต็อกตัวสร้อยสำหรับสร้อยกำหนดเอง */}
+      <Card>
+        <CardHeader title="สต็อกตัวสร้อย (Custom Bracelet)" subtitle="เว้นว่าง = ไม่นับสต็อก · บันทึกเมื่อออกจากช่อง" />
+        <div className="px-5 py-5 grid gap-4 sm:grid-cols-4">
+          {db.braceletBases.map((base) => (
+            <Field key={base.finishId} label={base.label}>
+              {(props) => (
+                <Input
+                  {...props}
+                  key={String(base.stock)}
+                  type="number"
+                  min={0}
+                  defaultValue={base.stock ?? ''}
+                  onBlur={(e) => {
+                    const next = e.target.value === '' ? null : Number(e.target.value);
+                    if (next !== base.stock) void run(() => saveBraceletBase(base.finishId, next), `บันทึกสต็อก ${base.label} แล้ว`);
+                  }}
+                />
+              )}
+            </Field>
+          ))}
+        </div>
+      </Card>
+
       {/* อัตราแลกเปลี่ยน */}
       <Card>
         <CardHeader
@@ -185,7 +209,7 @@ export const SettingsPage: React.FC<{ currency: string }> = ({ currency }) => {
       <Card>
         <CardHeader
           title="ข้อมูลและการสำรอง"
-          subtitle={`เก็บใน SQLite บนเซิร์ฟเวอร์ · สินค้า ${formatNumber(db.products.length)} · คำสั่งซื้อ ${formatNumber(db.orders.length)}`}
+          subtitle={`เก็บใน PostgreSQL บนเซิร์ฟเวอร์ · สินค้า ${formatNumber(db.products.length)} · คำสั่งซื้อ ${formatNumber(db.orders.length)}`}
         />
         <div className="px-5 py-5 space-y-4">
           <p className="rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs leading-5 text-sky-900">

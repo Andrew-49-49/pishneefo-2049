@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Download, RefreshCw, Search, ShoppingBag, Sparkles, Trash2, Waves } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
-import { CHARM_PRODUCTS } from '../data/mockData';
+import { useStorefrontData } from '../context/StorefrontContext';
 import { Charm } from '../types';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -20,11 +20,11 @@ const finishes: { id: FinishId; swatch: string; metal: string }[] = [
   { id: 'lilac', swatch: 'linear-gradient(135deg,#f5f3ff,#c4b5fd,#e9d5ff)', metal: '#c7b9ec' },
 ];
 
-const collections: { id: CollectionId; image: string; categories: string[] }[] = [
-  { id: 'beach', image: CHARM_PRODUCTS[0].image, categories: ['Tropical', 'Shells', 'Waves', 'Sea Life'] },
-  { id: 'lucky', image: CHARM_PRODUCTS[8].image, categories: ['Symbols'] },
-  { id: 'love', image: CHARM_PRODUCTS[6].image, categories: ['Symbols', 'Letters'] },
-  { id: 'travel', image: CHARM_PRODUCTS[9].image, categories: ['Sea Life', 'Tropical', 'Letters'] },
+const collections: { id: CollectionId; categories: string[] }[] = [
+  { id: 'beach', categories: ['Tropical', 'Shells', 'Waves', 'Sea Life'] },
+  { id: 'lucky', categories: ['Symbols'] },
+  { id: 'love', categories: ['Symbols', 'Letters'] },
+  { id: 'travel', categories: ['Sea Life', 'Tropical', 'Letters'] },
 ];
 
 const sizeOptions = [
@@ -38,6 +38,7 @@ export const BuilderPage: React.FC = () => {
   const { builderBracelet, setBuilderLinkCount, setBuilderCharmAt, resetBuilder, addCustomBraceletToCart, showNotification } = useShop();
   const { t } = useLanguage();
   const { currency, formatPrice } = useCurrency();
+  const { products: CHARM_PRODUCTS } = useStorefrontData();
   const [selectedFinish, setSelectedFinish] = useState<FinishId>('gold');
   const [selectedSlotIndex, setSelectedSlotIndex] = useState(0);
   const [selectedCollection, setSelectedCollection] = useState<CollectionId>('beach');
@@ -49,11 +50,12 @@ export const BuilderPage: React.FC = () => {
   const trayCharms = useMemo(() => {
     const q = query.trim().toLowerCase();
     return CHARM_PRODUCTS.filter((charm) => {
+      if ((charm.stock ?? 0) <= 0) return false;   // sold-out charms cannot go on a bracelet
       const collectionOk = activeCollection.categories.includes(charm.category);
       const queryOk = !q || charm.name.toLowerCase().includes(q) || charm.description?.toLowerCase().includes(q);
       return collectionOk && queryOk;
     });
-  }, [activeCollection, query]);
+  }, [CHARM_PRODUCTS, activeCollection, query]);
 
   const attached = builderBracelet.links.filter((link) => link.charm);
   const charmsCost = attached.reduce((sum, link) => sum + (link.charm?.price || 0), 0);
@@ -188,12 +190,15 @@ export const BuilderPage: React.FC = () => {
             <Search className="w-4 h-4 text-sky-400" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('customizer.searchCollections')} className="flex-1 bg-transparent text-sm outline-none" />
           </label>
           <div className="mt-5 flex gap-4 overflow-x-auto pb-2">
-            {collections.map((item) => (
+            {collections.map((item) => {
+              const cover = CHARM_PRODUCTS.find((c) => item.categories.includes(c.category))?.image;
+              return (
               <button key={item.id} onClick={() => setSelectedCollection(item.id)} className={`min-w-[185px] rounded-[22px] border p-3 text-left transition-all ${selectedCollection === item.id ? 'border-sky-400 bg-sky-50 shadow-md' : 'border-slate-200 bg-white hover:border-sky-200'}`}>
-                <div className="aspect-[1.55] rounded-2xl overflow-hidden bg-sky-50"><img src={item.image} alt={t(`customizer.collections.${item.id}`)} className="w-full h-full object-cover" /></div>
+                <div className="aspect-[1.55] rounded-2xl overflow-hidden bg-sky-50">{cover && <img src={cover} alt={t(`customizer.collections.${item.id}`)} className="w-full h-full object-cover" />}</div>
                 <div className="mt-3 flex items-center justify-between"><span className="text-xs font-semibold text-slate-700">{t(`customizer.collections.${item.id}`)}</span>{selectedCollection === item.id && <Check className="w-4 h-4 text-sky-600" />}</div>
               </button>
-            ))}
+              );
+            })}
           </div>
         </section>
 
@@ -203,6 +208,7 @@ export const BuilderPage: React.FC = () => {
             <div className="rounded-full bg-sky-50 border border-sky-100 px-4 py-2 text-[11px] text-sky-700 font-semibold">{t('customizer.selectedLink')} #{selectedSlotIndex + 1}</div>
           </div>
 
+          {trayCharms.length === 0 && <p className="mt-6 text-sm text-slate-500 text-center">{t('store.noCharms')}</p>}
           <div className="mt-6 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
             {trayCharms.map((charm) => (
               <button key={charm.id} onClick={() => selectCharm(charm)} className="group rounded-2xl border border-sky-100 bg-white p-2.5 text-center hover:border-sky-400 hover:shadow-[0_10px_25px_rgba(14,165,233,.12)] transition-all">
@@ -234,7 +240,7 @@ export const BuilderPage: React.FC = () => {
           </div>
           <div className="p-5 sm:p-7 flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between bg-white">
             <p className="text-xs text-slate-400 max-w-xl">{t('customizer.estimateNote')}</p>
-            <button onClick={() => addCustomBraceletToCart(builderBracelet)} className="rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white px-7 py-4 text-xs font-bold uppercase tracking-[0.1em] inline-flex items-center justify-center gap-2 shadow-[0_14px_30px_rgba(14,165,233,.24)] hover:from-sky-700 hover:to-cyan-600 shrink-0"><ShoppingBag className="w-4 h-4" />{t('customizer.addToCart')}</button>
+            <button onClick={() => addCustomBraceletToCart({ ...builderBracelet, finishId: selectedFinish, finishLabel: t(`customizer.finishes.${selectedFinish}`) })} className="rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white px-7 py-4 text-xs font-bold uppercase tracking-[0.1em] inline-flex items-center justify-center gap-2 shadow-[0_14px_30px_rgba(14,165,233,.24)] hover:from-sky-700 hover:to-cyan-600 shrink-0"><ShoppingBag className="w-4 h-4" />{t('customizer.addToCart')}</button>
           </div>
         </section>
       </div>

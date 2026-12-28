@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ORDER_STATUSES, OrderStatus, StudioOrder } from './data';
+import type { Order } from '../admin/types';
 import { Drawer, SearchInput, labelCls, monoFieldCls } from './ui';
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
@@ -7,11 +8,19 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   Assembling: 'border-cobalt/40 bg-skybrand/35 text-cobalt',
   Shipped: 'border-emerald-700/35 bg-emerald-50 text-emerald-900',
   Completed: 'border-hairline bg-stonewarm text-inkmuted',
+  Cancelled: 'border-red-700/35 bg-red-50 text-red-900',
 };
 const th = 'py-3 font-medium';
 
+export interface OrderPatch {
+  fulfillmentStatus?: Order['fulfillmentStatus'];
+  paymentStatus?: 'paid';
+  trackingNumber?: string;
+}
+
 const summarize = (o: StudioOrder) => {
   const first = o.items[0];
+  if (!first) return '—';
   return first.type === 'custom'
     ? `${first.finish} · ${first.sizeLinks} links (${first.links.length} charms)`
     : o.items.map((i) => (i.type === 'charm' ? `${i.qty}× ${i.name.replace(' Italian Charm', '')}` : '')).join(', ');
@@ -19,26 +28,25 @@ const summarize = (o: StudioOrder) => {
 
 interface Props {
   orders: StudioOrder[];
-  money: (usd: number) => string;
-  onUpdate: (id: string, patch: Partial<StudioOrder>) => void;
-  toast: (msg: string) => void;
+  money: (vnd: number) => string;
+  onUpdate: (id: string, patch: OrderPatch, code: string) => Promise<boolean>;
 }
 
-export const OrdersView: React.FC<Props> = ({ orders, money, onUpdate, toast }) => {
+export const OrdersView: React.FC<Props> = ({ orders, money, onUpdate }) => {
   const [filter, setFilter] = useState<'All' | OrderStatus>('All');
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
 
   const kpis = useMemo(() => ({
     pending: orders.filter((o) => o.status === 'Pending').length,
-    value: orders.reduce((s, o) => s + o.totalUSD, 0),
+    value: orders.filter((o) => o.status !== 'Cancelled').reduce((s, o) => s + o.total, 0),
     custom: orders.filter((o) => o.items.some((i) => i.type === 'custom')).length,
     done: orders.filter((o) => o.status === 'Shipped' || o.status === 'Completed').length,
   }), [orders]);
 
   const q = query.trim().toLowerCase();
   const rows = orders.filter((o) => (filter === 'All' || o.status === filter)
-    && (!q || o.id.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q) || o.location.toLowerCase().includes(q)));
+    && (!q || o.code.toLowerCase().includes(q) || o.customer.toLowerCase().includes(q) || o.location.toLowerCase().includes(q)));
   const active = orders.find((o) => o.id === openId) || null;
 
   return (
@@ -74,13 +82,13 @@ export const OrdersView: React.FC<Props> = ({ orders, money, onUpdate, toast }) 
           <tbody className="divide-y divide-hairline text-xs">
             {rows.map((o) => (
               <tr key={o.id} className="hover:bg-stonewarm/50 transition-colors">
-                <td className="py-4 pr-4"><button type="button" onClick={() => setOpenId(o.id)} className="font-mono font-medium text-cobalt hover:underline underline-offset-4">#{o.id}</button><span className="block font-mono text-[10px] text-inkmuted mt-0.5">{o.date}</span></td>
+                <td className="py-4 pr-4"><button type="button" onClick={() => setOpenId(o.id)} className="font-mono font-medium text-cobalt hover:underline underline-offset-4">#{o.code}</button><span className="block font-mono text-[10px] text-inkmuted mt-0.5">{o.date}</span></td>
                 <td className="py-4 px-4"><span className="block font-medium text-cobalt">{o.customer}</span><span className="block text-[11px] text-inkmuted">{o.location}</span></td>
                 <td className="py-4 px-4">
                   {o.items.some((i) => i.type === 'custom') && <span className="inline-block font-mono text-[9px] uppercase tracking-wider bg-sunbrand/45 text-cobalt border border-cobalt/20 px-1.5 py-0.5 mr-1.5">Custom Build</span>}
                   <span className="text-cobalt">{summarize(o)}</span>
                 </td>
-                <td className="py-4 px-4 text-right font-mono font-medium text-cobalt">{money(o.totalUSD)}</td>
+                <td className="py-4 px-4 text-right font-mono font-medium text-cobalt">{money(o.total)}</td>
                 <td className="py-4 px-4"><span className={`inline-block border px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${STATUS_STYLES[o.status]}`}>{o.status}</span></td>
                 <td className="py-4 pl-4 text-right"><button type="button" onClick={() => setOpenId(o.id)} className="font-mono text-[11px] uppercase tracking-wider text-cobalt border-b border-sunbrand hover:border-cobalt pb-0.5 transition-colors">Inspect →</button></td>
               </tr>
@@ -90,14 +98,14 @@ export const OrdersView: React.FC<Props> = ({ orders, money, onUpdate, toast }) 
         {rows.length === 0 && <div className="py-16 text-center font-mono text-xs text-inkmuted border-b border-hairline">No orders match this filter.</div>}
       </div>
 
-      <Drawer open={!!active} eyebrow={active?.date || 'Order Detail'} title={active ? `#${active.id}` : ''} onClose={() => setOpenId(null)}>
-        {active && <OrderDetail key={active.id} order={active} money={money} onSave={(patch) => { onUpdate(active.id, patch); toast(`Updated #${active.id} → ${patch.status}`); }} />}
+      <Drawer open={!!active} eyebrow={active?.date || 'Order Detail'} title={active ? `#${active.code}` : ''} onClose={() => setOpenId(null)}>
+        {active && <OrderDetail key={`${active.id}-${active.status}`} order={active} money={money} onSave={(patch) => void onUpdate(active.id, patch, active.code)} />}
       </Drawer>
     </section>
   );
 };
 
-const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string; onSave: (p: Partial<StudioOrder>) => void }> = ({ order, money, onSave }) => {
+const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string; onSave: (p: OrderPatch) => void }> = ({ order, money, onSave }) => {
   const [status, setStatus] = useState<OrderStatus>(order.status);
   const [tracking, setTracking] = useState(order.tracking);
   return (
@@ -120,8 +128,18 @@ const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string
           <label htmlFor="od-tracking" className={`${labelCls} mb-1.5`}>Tracking Number</label>
           <div className="flex gap-2">
             <input id="od-tracking" value={tracking} onChange={(e) => setTracking(e.target.value)} placeholder="e.g. HAL-884120LA" className={`flex-1 ${monoFieldCls}`} />
-            <button type="button" onClick={() => onSave({ status, tracking: tracking.trim() })} className="bg-cobalt hover:bg-cobalt-deep text-paper px-4 py-2 font-mono text-[11px] uppercase tracking-wider transition-colors">Save</button>
+            <button type="button" onClick={() => {
+              if (status === 'Cancelled' && order.status !== 'Cancelled' && !window.confirm('Cancel this order? Stock is returned and this cannot be undone.')) return;
+              onSave({ fulfillmentStatus: status.toLowerCase() as OrderPatch['fulfillmentStatus'], trackingNumber: tracking.trim() });
+            }} className="bg-cobalt hover:bg-cobalt-deep text-paper px-4 py-2 font-mono text-[11px] uppercase tracking-wider transition-colors">Save</button>
           </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <div><span className={labelCls}>Payment (COD)</span><span className="font-mono text-xs text-cobalt">{order.paid ? 'Paid' : 'Not paid'}</span></div>
+          {!order.paid && order.status !== 'Cancelled' && (
+            <button type="button" onClick={() => { if (window.confirm('Confirm that the cash for this order has been received?')) onSave({ paymentStatus: 'paid' }); }}
+              className="border border-hairline hover:border-cobalt px-3 py-2 font-mono text-[11px] uppercase tracking-wider text-cobalt">Mark paid</button>
+          )}
         </div>
       </div>
 
@@ -132,10 +150,10 @@ const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string
             <div key={idx} className="border border-cobalt/30 bg-stonewarm/50 p-4">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="font-mono text-[10px] uppercase tracking-[0.14em] bg-sunbrand text-cobalt px-2 py-0.5">Assembly Blueprint</span>
-                <span className="font-mono text-xs font-medium text-cobalt">{money(item.priceUSD)}</span>
+                <span className="font-mono text-xs font-medium text-cobalt">{money(item.price)}</span>
               </div>
               <p className="text-sm font-medium text-cobalt mb-1">{item.name}</p>
-              <p className="font-mono text-[11px] text-inkmuted mb-4">{item.finish} · {item.sizeLinks} links · {item.links.length} charms to snap</p>
+              <p className="font-mono text-[11px] text-inkmuted mb-4">{item.qty}× · {item.finish} · {item.sizeLinks} links · {item.links.length} charms to snap</p>
               <div className="bg-paper border border-hairline px-3 py-1">
                 {[...item.links].sort((a, b) => a.pos - b.pos).map((l) => (
                   <div key={l.pos} className="flex items-center gap-3 py-2 border-b border-hairline last:border-b-0">
@@ -152,7 +170,7 @@ const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string
                 <img src={item.img} alt={item.name} className="w-10 h-10 border border-hairline object-cover shrink-0" />
                 <div><span className="block text-xs font-medium text-cobalt">{item.name}</span><span className="font-mono text-[10px] text-inkmuted">Qty {item.qty}</span></div>
               </div>
-              <span className="font-mono text-xs text-cobalt">{money(item.priceUSD)}</span>
+              <span className="font-mono text-xs text-cobalt">{money(item.price)}</span>
             </div>
           ))}
         </div>
@@ -160,7 +178,7 @@ const OrderDetail: React.FC<{ order: StudioOrder; money: (usd: number) => string
 
       <div className="pt-4 border-t border-cobalt flex items-baseline justify-between">
         <span className="font-mono text-xs uppercase tracking-[0.14em] text-inkmuted">Order Total</span>
-        <span className="font-serif text-3xl text-cobalt">{money(order.totalUSD)}</span>
+        <span className="font-serif text-3xl text-cobalt">{money(order.total)}</span>
       </div>
     </div>
   );

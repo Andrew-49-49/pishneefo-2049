@@ -70,7 +70,7 @@ check "รับออร์เดอร์สำเร็จ" "$(echo "$ORDER" 
 # Heart Charm = 129,000 x 2 = 258,000 + ค่าส่ง 30,000 = 288,000
 check "ราคาถูกคิดใหม่จาก DB ไม่ใช่จาก client" "$(echo "$ORDER" | json 'total')" "288000"
 check "สต็อกถูกตัด (42 -> 40)" "$(body $API/db | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).products.find(p=>p.id==='charm-trai-tim').stock))")" "40"
-check "สั่งเกินสต็อกถูกปฏิเสธ 409" "$(code -X POST -H 'Content-Type: application/json' -d '{"customer":{"firstName":"a","lastName":"b","email":"t@e.com","phone":"1","address":"a","city":"b"},"lines":[{"type":"charm","productId":"charm-neo","quantity":9999}]}' $API/orders)" "409"
+check "สั่งเกินสต็อกถูกปฏิเสธ 409" "$(code -X POST -H 'Content-Type: application/json' -d '{"customer":{"firstName":"a","lastName":"b","email":"t@e.com","phone":"1","address":"a","city":"b"},"lines":[{"type":"charm","productId":"charm-neo","quantity":99}]}' $API/orders)" "409"
 check "สั่งสินค้าที่ไม่มีอยู่ถูกปฏิเสธ" "$(code -X POST -H 'Content-Type: application/json' -d '{"customer":{"firstName":"a","lastName":"b","email":"t@e.com","phone":"1","address":"a","city":"b"},"lines":[{"type":"charm","productId":"ไม่มีจริง","quantity":1}]}' $API/orders)" "400"
 check "อีเมลผิดรูปแบบถูกปฏิเสธ" "$(code -X POST -H 'Content-Type: application/json' -d '{"customer":{"firstName":"a","lastName":"b","email":"ไม่ใช่อีเมล","phone":"1","address":"a","city":"b"},"lines":[{"type":"charm","productId":"charm-neo","quantity":1}]}' $API/orders)" "400"
 

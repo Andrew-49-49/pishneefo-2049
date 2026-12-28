@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { withApi, freePort, waitFor, stop, run } from '../../backend/tests/test-server.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url));
-for (const suite of ['admin-test.mjs', 'backend-test.mjs']) {
+const only = process.env.E2E_SUITE;
+for (const suite of ['admin-test.mjs', 'backend-test.mjs', 'storefront-test.mjs', 'studio-test.mjs'].filter((x) => !only || x.startsWith(only))) {
   await withApi(async api => {
     const port = await freePort();
     const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host=127.0.0.1', `--port=${port}`, '--strictPort'], {

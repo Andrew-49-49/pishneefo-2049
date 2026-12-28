@@ -6,7 +6,7 @@ const th = 'py-3 font-medium';
 
 interface Props {
   products: StudioProduct[];
-  money: (usd: number) => string;
+  money: (vnd: number) => string;
   formOpen: boolean;
   editingId: string | null;
   onEdit: (id: string) => void;
@@ -14,9 +14,10 @@ interface Props {
   onSave: (p: StudioProduct, isNew: boolean) => void;
   onDelete: (id: string) => void;
   onStock: (id: string, delta: number) => void;
+  onUpload: (file: File) => Promise<string | null>;
 }
 
-export const ProductsView: React.FC<Props> = ({ products, money, formOpen, editingId, onEdit, onCloseForm, onSave, onDelete, onStock }) => {
+export const ProductsView: React.FC<Props> = ({ products, money, formOpen, editingId, onEdit, onCloseForm, onSave, onDelete, onStock, onUpload }) => {
   const [cat, setCat] = useState('All');
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
@@ -53,7 +54,7 @@ export const ProductsView: React.FC<Props> = ({ products, money, formOpen, editi
                 </div></td>
                 <td className="py-3.5 px-4 font-mono text-[11px] text-inkmuted">{p.category}</td>
                 <td className="py-3.5 px-4 font-mono text-[11px] text-cobalt">{p.finish}</td>
-                <td className="py-3.5 px-4 text-right font-mono font-medium text-cobalt">{money(p.priceUSD)}</td>
+                <td className="py-3.5 px-4 text-right font-mono font-medium text-cobalt">{money(p.price)}</td>
                 <td className="py-3.5 px-4"><div className="flex items-center justify-center gap-1">
                   <button type="button" aria-label="Decrease stock" onClick={() => onStock(p.id, -1)} className="w-6 h-6 border border-hairline hover:border-cobalt font-mono text-xs text-cobalt">−</button>
                   <span className={`w-9 text-center font-mono text-xs ${p.stock <= 8 ? 'text-amber-700 font-semibold' : 'text-cobalt'}`}>{p.stock}</span>
@@ -67,36 +68,36 @@ export const ProductsView: React.FC<Props> = ({ products, money, formOpen, editi
             ))}
           </tbody>
         </table>
+        {rows.length === 0 && <div className="py-16 text-center font-mono text-xs text-inkmuted border-b border-hairline">No products match this filter.</div>}
       </div>
 
       <Drawer open={formOpen} eyebrow="Catalog Editor" title={editing ? 'Edit Charm' : 'Add New Charm'} onClose={onCloseForm}>
-        {formOpen && <ProductForm key={editing?.id || 'new'} product={editing} count={products.length} money={money} onCancel={onCloseForm} onSave={(p) => onSave(p, !editing)} />}
+        {formOpen && <ProductForm key={editing?.id || 'new'} product={editing} count={products.length} money={money} onUpload={onUpload} onCancel={onCloseForm} onSave={(p) => onSave(p, !editing)} />}
       </Drawer>
     </section>
   );
 };
 
-const ProductForm: React.FC<{ product: StudioProduct | null; count: number; money: (usd: number) => string; onCancel: () => void; onSave: (p: StudioProduct) => void }> = ({ product, count, money, onCancel, onSave }) => {
+const ProductForm: React.FC<{ product: StudioProduct | null; count: number; money: (vnd: number) => string; onUpload: (file: File) => Promise<string | null>; onCancel: () => void; onSave: (p: StudioProduct) => void }> = ({ product, count, money, onUpload, onCancel, onSave }) => {
   const [f, setF] = useState({
     name: product?.name ?? '', sku: product?.sku ?? `PF-0${count + 28}`, badge: product?.badge ?? 'New',
-    category: product?.category ?? 'Summer', finish: product?.finish ?? 'Gold',
-    price: String(product?.priceUSD ?? '5.90'), stock: String(product?.stock ?? 25), image: product?.image ?? PRESET_IMAGES[0],
+    category: product?.category ?? 'Tropical', finish: product?.finish ?? 'Gold',
+    price: String(product?.price ?? 159000), stock: String(product?.stock ?? 25), image: product?.image ?? PRESET_IMAGES[0],
   });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
 
-  const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setF((s) => ({ ...s, image: String(reader.result) }));
-    reader.readAsDataURL(file);
+    const url = await onUpload(file);
+    if (url) setF((s) => ({ ...s, image: url }));
   };
 
   return (
     <form className="flex-1 overflow-y-auto px-6 py-6 space-y-5" onSubmit={(e) => {
       e.preventDefault();
       onSave({ id: product?.id ?? `p-${Date.now()}`, name: f.name.trim(), sku: f.sku.trim(), badge: f.badge, category: f.category, finish: f.finish,
-        priceUSD: parseFloat(f.price) || 5, stock: parseInt(f.stock, 10) || 0, image: f.image });
+        price: Math.round(Number(f.price)), stock: parseInt(f.stock, 10) || 0, image: f.image, active: product?.active ?? true });
     }}>
       <div><label htmlFor="pf-name" className={`${labelCls} mb-1.5`}>Product Name *</label><input id="pf-name" required value={f.name} onChange={set('name')} placeholder="e.g. Starlight Italian Charm" className={fieldCls} /></div>
       <div className="grid grid-cols-2 gap-4">
@@ -111,9 +112,9 @@ const ProductForm: React.FC<{ product: StudioProduct | null; count: number; mone
           <select id="pf-fin" value={f.finish} onChange={set('finish')} className={monoFieldCls}>{FINISHES.map((c) => <option key={c}>{c}</option>)}</select></div>
       </div>
       <div className="grid grid-cols-2 gap-4">
-        <div><label htmlFor="pf-price" className={`${labelCls} mb-1.5`}>Price (USD) *</label>
-          <input id="pf-price" type="number" step="0.01" min="0.5" required value={f.price} onChange={set('price')} className={monoFieldCls} />
-          <span className="block font-mono text-[10px] text-inkmuted mt-1">≈ {money(parseFloat(f.price) || 0)}</span></div>
+        <div><label htmlFor="pf-price" className={`${labelCls} mb-1.5`}>Price (VND) *</label>
+          <input id="pf-price" type="number" step="1" min="1" required value={f.price} onChange={set('price')} className={monoFieldCls} />
+          <span className="block font-mono text-[10px] text-inkmuted mt-1">≈ {money(Number(f.price) || 0)}</span></div>
         <div><label htmlFor="pf-stock" className={`${labelCls} mb-1.5`}>Stock Qty *</label><input id="pf-stock" type="number" min="0" required value={f.stock} onChange={set('stock')} className={monoFieldCls} /></div>
       </div>
       <div>
@@ -128,7 +129,7 @@ const ProductForm: React.FC<{ product: StudioProduct | null; count: number; mone
         {!PRESET_IMAGES.includes(f.image) && <img src={f.image} alt="Selected upload" className="w-16 h-16 border border-hairline object-cover mb-3" />}
         <label className="block border border-dashed border-hairline hover:border-cobalt bg-stonewarm/40 px-3 py-2.5 text-center cursor-pointer transition-colors">
           <span className="font-mono text-[11px] text-cobalt">Or upload image from device</span>
-          <input type="file" accept="image/*" className="hidden" onChange={upload} />
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void upload(e)} />
         </label>
       </div>
       <div className="pt-4 border-t border-hairline flex items-center gap-3">

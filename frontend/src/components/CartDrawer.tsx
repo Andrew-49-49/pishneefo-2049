@@ -5,7 +5,7 @@ import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 
 export const CartDrawer: React.FC = () => {
-  const { isCartOpen, setIsCartOpen, cart, cartSubtotal, updateQuantity, removeFromCart, navigateTo } = useShop();
+  const { isCartOpen, setIsCartOpen, cart, cartSubtotal, cartIssues, updateQuantity, removeFromCart, navigateTo } = useShop();
   const { t } = useLanguage();
   const { formatPrice } = useCurrency();
   if (!isCartOpen) return null;
@@ -43,7 +43,7 @@ export const CartDrawer: React.FC = () => {
                   <div key={item.id} className="flex gap-4 border-b border-sky-100 pb-5">
                     <div className="w-24 h-24 rounded-2xl bg-sky-50 shrink-0 overflow-hidden border border-sky-100">{image && <img src={image} alt={name} className="w-full h-full object-cover" />}</div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex gap-3 justify-between"><div><h3 className="text-sm leading-5 font-medium text-slate-800">{name}</h3><p className="text-sm font-bold text-sky-800 mt-2">{formatPrice(item.unitPrice)}</p></div><button onClick={() => removeFromCart(item.id)} aria-label={t('cart.remove')} title={t('cart.remove')} className="text-slate-300 hover:text-rose-500 self-start"><Trash2 className="w-4 h-4" /></button></div>
+                      <div className="flex gap-3 justify-between"><div><h3 className="text-sm leading-5 font-medium text-slate-800">{name}</h3><p className="text-sm font-bold text-sky-800 mt-2">{formatPrice(item.unitPrice)}</p>{cartIssues[item.id] && <p role="alert" className="text-[11px] text-rose-600 mt-1">{cartIssues[item.id]}</p>}</div><button onClick={() => removeFromCart(item.id)} aria-label={t('cart.remove')} title={t('cart.remove')} className="text-slate-300 hover:text-rose-500 self-start"><Trash2 className="w-4 h-4" /></button></div>
                       <div className="mt-3 inline-flex rounded-full border border-sky-200 h-8 overflow-hidden bg-sky-50/50"><button onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-8 grid place-items-center hover:bg-sky-100"><Minus className="w-3 h-3" /></button><span className="w-8 grid place-items-center text-xs font-semibold">{item.quantity}</span><button onClick={() => updateQuantity(item.id, item.quantity + 1)} className="w-8 grid place-items-center hover:bg-sky-100"><Plus className="w-3 h-3" /></button></div>
                     </div>
                   </div>
@@ -52,8 +52,8 @@ export const CartDrawer: React.FC = () => {
             </div>
             <div className="border-t border-sky-100 p-5 sm:p-6 bg-sky-50/50">
               <div className="flex justify-between text-sm text-slate-600"><span>{t('cart.subtotal')}</span><strong className="text-sky-950">{formatPrice(cartSubtotal)}</strong></div>
-              <p className="text-xs text-slate-400 mt-2">{t('cart.shippingNote')}</p>
-              <button onClick={checkout} className="mt-5 w-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white py-4 text-xs font-bold uppercase tracking-[0.12em] shadow-lg hover:from-sky-700 hover:to-cyan-600">{t('cart.checkout')}</button>
+              <p className="text-xs text-slate-400 mt-2">{Object.keys(cartIssues).length > 0 ? t('store.resolveIssues') : t('cart.shippingNote')}</p>
+              <button onClick={checkout} disabled={Object.keys(cartIssues).length > 0} className="mt-5 w-full disabled:opacity-50 disabled:cursor-not-allowed rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white py-4 text-xs font-bold uppercase tracking-[0.12em] shadow-lg hover:from-sky-700 hover:to-cyan-600">{t('cart.checkout')}</button>
             </div>
           </>
         )}

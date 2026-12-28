@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Menu, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
-import { CURRENCY_OPTIONS, useCurrency } from '../context/CurrencyContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { LOCALES } from '../i18n';
 import type { Locale } from '../i18n';
@@ -9,7 +9,7 @@ import type { Locale } from '../i18n';
 export const Navbar: React.FC = () => {
   const { activePage, navigateTo, cartCount, setIsCartOpen, searchQuery, setSearchQuery } = useShop();
   const { t, language, setLanguage } = useLanguage();
-  const { currency, setCurrency } = useCurrency();
+  const { currency, setCurrency, options } = useCurrency();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [currencyOpen, setCurrencyOpen] = useState(false);
@@ -96,7 +96,7 @@ export const Navbar: React.FC = () => {
               {currencyOpen && (
                 <div className="absolute right-0 top-11 w-56 bg-paper border border-hairline p-2">
                   <div className="px-3 py-2 mono-label text-[10px] text-inkmuted">{t('common.paymentCurrency')}</div>
-                  {CURRENCY_OPTIONS.map((item) => (
+                  {options.map((item) => (
                     <button key={item.code} onClick={() => { setCurrency(item.code); setCurrencyOpen(false); }} className={`w-full px-3 py-2.5 flex items-center justify-between text-sm ${currency === item.code ? 'bg-stonewarm text-cobalt font-medium' : 'text-inkmuted hover:bg-stonewarm'}`}>
                       <span>{item.label}</span><span className="font-mono text-xs">{item.symbol} {item.code}</span>
                     </button>
@@ -138,7 +138,7 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="mono-label text-[10px] text-inkmuted mb-2">{t('common.paymentCurrency')}</div>
             <div className="grid grid-cols-2 gap-2">
-              {CURRENCY_OPTIONS.map((item) => (
+              {options.map((item) => (
                 <button key={item.code} onClick={() => setCurrency(item.code)} className={`border px-3 py-2.5 text-left font-mono text-xs ${currency === item.code ? 'border-cobalt bg-stonewarm text-cobalt' : 'border-hairline text-inkmuted'}`}>{item.symbol} {item.code}</button>
               ))}
             </div>

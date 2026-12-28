@@ -40,6 +40,8 @@ export interface CustomBracelet {
   linkCount: number;
   sizeLabel: string;
   basePrice: number;
+  finishId?: string;
+  finishLabel?: string;
   links: CustomBraceletLink[];
 }
 

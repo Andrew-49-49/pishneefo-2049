@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Minus, Plus, RefreshCw, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
-import { CHARM_PRODUCTS } from '../data/mockData';
+import { useStorefrontData } from '../context/StorefrontContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -9,19 +9,35 @@ export const ProductDetailPage: React.FC = () => {
   const { selectedProductId, navigateTo, addToCart } = useShop();
   const { t, tBadge } = useLanguage();
   const { formatPrice } = useCurrency();
-  const product = CHARM_PRODUCTS.find((item) => item.id === selectedProductId) || CHARM_PRODUCTS[0];
-  const images = product.gallery?.length ? product.gallery : [product.image];
+  const { products: CHARM_PRODUCTS } = useStorefrontData();
+  const found = CHARM_PRODUCTS.find((item) => item.id === selectedProductId || item.slug === selectedProductId);
+  const product = found ?? CHARM_PRODUCTS[0];
+  const images = product?.gallery?.length ? product.gallery : [product?.image];
   const [activeImage, setActiveImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [open, setOpen] = useState<'details' | 'shipping' | null>('details');
-  const related = useMemo(() => CHARM_PRODUCTS.filter((item) => item.id !== product.id).slice(0, 4), [product.id]);
+  const related = useMemo(() => CHARM_PRODUCTS.filter((item) => item.id !== product?.id).slice(0, 4), [CHARM_PRODUCTS, product?.id]);
 
   useEffect(() => {
     setActiveImage(0);
     setQuantity(1);
-  }, [product.id]);
+  }, [product?.id]);
+
+  if (!found) {
+    return (
+      <div className="min-h-[60vh] grid place-items-center px-4 text-center">
+        <div>
+          <h1 className="font-serif text-3xl text-sky-950">{t('store.notFoundTitle')}</h1>
+          <p className="mt-3 text-sm text-slate-500">{t('store.notFoundText')}</p>
+          <button onClick={() => navigateTo('shop')} className="mt-6 rounded-full bg-sky-600 text-white px-6 py-3 text-xs font-bold uppercase tracking-wider hover:bg-sky-700">{t('cart.shop')}</button>
+        </div>
+      </div>
+    );
+  }
+  const soldOut = (product.stock ?? 0) <= 0;
 
   const buyNow = () => {
+    if (soldOut) return;
     addToCart(product, quantity);
     navigateTo('checkout');
   };
@@ -54,21 +70,21 @@ export const ProductDetailPage: React.FC = () => {
             <h1 className="font-serif text-3xl sm:text-4xl leading-tight text-sky-950">{product.name}</h1>
             <div className="mt-4 flex items-center gap-3"><span className="text-xl font-bold text-sky-800">{formatPrice(product.price)}</span>{product.originalPrice && <span className="text-sm text-slate-400 line-through">{formatPrice(product.originalPrice)}</span>}</div>
             <p className="mt-5 text-sm leading-7 text-slate-600">{product.shortDescription || product.description}</p>
-            <div className="mt-5 text-xs text-slate-400">{t('productDetail.sku')}: {product.sku || 'P2049-IC'} · {product.stock && product.stock > 0 ? t('productDetail.stock', { n: product.stock }) : t('productDetail.contact')}</div>
+            <div className="mt-5 text-xs text-slate-400">{t('productDetail.sku')}: {product.sku || '—'} · {product.stock && product.stock > 0 ? t('productDetail.stock', { n: product.stock }) : t('productDetail.contact')}</div>
 
             <div className="mt-7">
               <div className="text-[10px] font-bold tracking-[0.14em] text-sky-950 mb-2 uppercase">{t('productDetail.quantity')}</div>
               <div className="inline-flex rounded-full border border-sky-200 h-11 overflow-hidden bg-sky-50/50">
                 <button onClick={() => setQuantity(Math.max(1, quantity - 1))} className="w-11 grid place-items-center hover:bg-sky-100"><Minus className="w-4 h-4" /></button>
                 <span className="w-12 grid place-items-center text-sm font-semibold">{quantity}</span>
-                <button onClick={() => setQuantity(quantity + 1)} className="w-11 grid place-items-center hover:bg-sky-100"><Plus className="w-4 h-4" /></button>
+                <button onClick={() => setQuantity(Math.min(Math.max(1, product.stock ?? 1), quantity + 1))} className="w-11 grid place-items-center hover:bg-sky-100"><Plus className="w-4 h-4" /></button>
               </div>
             </div>
 
-            <button onClick={() => addToCart(product, quantity)} className="mt-6 w-full rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white py-4 text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_14px_30px_rgba(14,165,233,0.25)] hover:from-sky-700 hover:to-cyan-600">
-              <ShoppingBag className="w-4 h-4" /> {t('productDetail.add')} — {formatPrice(product.price * quantity)}
+            <button disabled={soldOut} onClick={() => addToCart(product, quantity)} className="mt-6 w-full disabled:opacity-50 disabled:cursor-not-allowed rounded-full bg-gradient-to-r from-sky-600 to-cyan-500 text-white py-4 text-xs font-bold tracking-[0.12em] uppercase flex items-center justify-center gap-2 shadow-[0_14px_30px_rgba(14,165,233,0.25)] hover:from-sky-700 hover:to-cyan-600">
+              <ShoppingBag className="w-4 h-4" /> {soldOut ? t('store.soldOut') : <>{t('productDetail.add')} — {formatPrice(product.price * quantity)}</>}
             </button>
-            <button onClick={buyNow} className="mt-3 w-full rounded-full border border-sky-300 text-sky-800 py-4 text-xs font-bold tracking-[0.12em] uppercase hover:bg-sky-50">{t('productDetail.buy')}</button>
+            <button disabled={soldOut} onClick={buyNow} className="mt-3 w-full disabled:opacity-50 disabled:cursor-not-allowed rounded-full border border-sky-300 text-sky-800 py-4 text-xs font-bold tracking-[0.12em] uppercase hover:bg-sky-50">{t('productDetail.buy')}</button>
 
             <div className="grid sm:grid-cols-3 gap-3 mt-7 py-5 border-y border-sky-100 text-center">
               <div className="text-[11px] text-slate-600"><Truck className="w-5 h-5 mx-auto mb-2 text-sky-500" strokeWidth={1.5} />{t('productDetail.shipping')}</div>

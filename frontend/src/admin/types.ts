@@ -51,6 +51,10 @@ export interface Order {
   createdAt: string;
   updatedAt: string;
   status: OrderStatus;
+  /** fulfilment and payment are stored separately; `status` above is the combined view */
+  fulfillmentStatus?: 'pending' | 'assembling' | 'shipped' | 'completed' | 'cancelled';
+  paymentStatus?: 'unpaid' | 'paid' | 'refunded';
+  trackingNumber?: string;
   customer: {
     firstName: string;
     lastName: string;
@@ -76,6 +80,14 @@ export interface AdminProduct extends Charm {
   active: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface BraceletBase {
+  finishId: string;
+  label: string;
+  /** null = not stock-tracked */
+  stock: number | null;
+  active: boolean;
 }
 
 export interface JournalArticle {
@@ -130,6 +142,7 @@ export interface AdminDB {
   faq: FaqItem[];
   about: AboutContent;
   settings: Settings;
+  braceletBases: BraceletBase[];
   /** true = ยังมีคำสั่งซื้อตัวอย่างที่ระบบใส่ให้อยู่ ยังไม่เคยกดล้าง */
   demoDataPresent: boolean;
 }

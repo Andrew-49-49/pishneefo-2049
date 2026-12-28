@@ -1,5 +1,18 @@
 # Verification
 
+## PostgreSQL migration (2026-12-28, Node 20.20.2, PostgreSQL 19, throwaway local cluster)
+
+- `npm test`: 56 API checks, plus production cookie checks.
+- `npm run test:integrity`: 14 checks. `npm run test:postgres`: 17 checks.
+- `npm run test:proxy`: the 56 API checks through the Vite proxy.
+- `npm run test:e2e`: admin, backend-UI, storefront (14) and Admin Studio (9) browser suites.
+- `npm run build` (TypeScript + Vite) passed.
+- Migrations and SQLite data migration under a non-superuser role with only USAGE/CREATE on the schema; `pg_dump` / `pg_restore` rehearsal.
+
+The application database `pishneefo_db` was not used by these runs.
+
+## Earlier (SQLite version)
+
 - Frontend: `npm run build` passed (TypeScript and Vite production build).
 - Backend: 56 existing API checks passed against an isolated SQLite database.
 - Vite proxy: the same 56 API checks passed through `/api`, including session-cookie login/logout, password changes, CRUD, validation, and import/export.

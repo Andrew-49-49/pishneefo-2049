@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { db } from './db.js';
+import { prisma } from './db.js';
 
 /**
  * การตรวจสอบสิทธิ์ฝั่งเซิร์ฟเวอร์
@@ -48,13 +48,13 @@ export function checkPasswordStrength(password) {
   return { ok: problems.length === 0, problems };
 }
 
-export function hasAccount() {
-  return db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0;
+export async function hasAccount() {
+  return (await prisma.user.count()) > 0;
 }
 
 export async function createAccount(username, password) {
-  if (hasAccount()) return { ok: false, error: 'มีบัญชีผู้ดูแลอยู่แล้ว' };
-  const name = String(username ?? '').trim();
+  if (await hasAccount()) return { ok: false, error: 'มีบัญชีผู้ดูแลอยู่แล้ว' };
+  const name = String(username ?? '').replace(/\0/g, '').trim();
   if (name.length < 3) return { ok: false, error: 'ชื่อผู้ใช้ต้องยาวอย่างน้อย 3 ตัวอักษร' };
 
   const strength = checkPasswordStrength(password);
@@ -64,102 +64,113 @@ export async function createAccount(username, password) {
   const passwordHash = await scrypt(password, salt);
   const id = crypto.randomUUID();
 
-  db.prepare('INSERT INTO users (id, username, password_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(id, name, passwordHash, salt, new Date().toISOString());
+  // ล็อกระดับฐานข้อมูล: สองคำขอ setup พร้อมกันต้องได้ผู้ดูแลคนเดียว
+  const created = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(2049, 2)`;
+    if (await tx.user.count() > 0) return false;
+    await tx.user.create({ data: { id, username: name, passwordHash, salt } });
+    return true;
+  });
+  if (!created) return { ok: false, error: 'มีบัญชีผู้ดูแลอยู่แล้ว' };
 
   return { ok: true, user: { id, username: name } };
 }
 
 /* ───────────── จำกัดจำนวนครั้งที่ล็อกอินผิด ───────────── */
 
-export function lockStatus(ip) {
-  const row = db.prepare('SELECT failures, locked_until FROM login_attempts WHERE ip = ?').get(ip);
-  if (!row?.locked_until) return { locked: false, minutesLeft: 0 };
-  const left = new Date(row.locked_until).getTime() - Date.now();
+export async function lockStatus(ip) {
+  const row = await prisma.loginAttempt.findUnique({ where: { ip } });
+  if (!row?.lockedUntil) return { locked: false, minutesLeft: 0 };
+  const left = row.lockedUntil.getTime() - Date.now();
   if (left <= 0) {
-    db.prepare('UPDATE login_attempts SET failures = 0, locked_until = NULL WHERE ip = ?').run(ip);
+    await prisma.loginAttempt.update({ where: { ip }, data: { failures: 0, lockedUntil: null } });
     return { locked: false, minutesLeft: 0 };
   }
   return { locked: true, minutesLeft: Math.ceil(left / 60000) };
 }
 
-function recordFailure(ip) {
-  const row = db.prepare('SELECT failures FROM login_attempts WHERE ip = ?').get(ip);
-  const failures = (row?.failures ?? 0) + 1;
-  const shouldLock = failures >= MAX_FAILURES;
-  db.prepare(`
-    INSERT INTO login_attempts (ip, failures, locked_until) VALUES (?, ?, ?)
-    ON CONFLICT(ip) DO UPDATE SET failures = excluded.failures, locked_until = excluded.locked_until
-  `).run(ip, shouldLock ? 0 : failures, shouldLock ? new Date(Date.now() + LOCK_MINUTES * 60000).toISOString() : null);
-  return { shouldLock, remaining: MAX_FAILURES - failures };
+/** นับครั้งแบบ atomic ก่อนตรวจรหัส เพื่อไม่ให้ยิงพร้อมกันหลายคำขอแล้วหลุดเพดาน */
+async function countAttempt(ip) {
+  const [row] = await prisma.$queryRaw`
+    INSERT INTO login_attempts (ip, failures) VALUES (${ip}, 1)
+    ON CONFLICT (ip) DO UPDATE SET failures = login_attempts.failures + 1
+    RETURNING failures`;
+  return row.failures;
 }
 
-function clearFailures(ip) {
-  db.prepare('DELETE FROM login_attempts WHERE ip = ?').run(ip);
-}
+const lock = (ip) => prisma.loginAttempt.update({
+  where: { ip }, data: { lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) },
+});
+
+const clearFailures = (ip) => prisma.loginAttempt.deleteMany({ where: { ip } });
 
 /* ───────────── login / session ───────────── */
 
 export async function login(username, password, ip, userAgent) {
-  const lock = lockStatus(ip);
-  if (lock.locked) return { ok: false, status: 429, error: `ใส่รหัสผิดหลายครั้งเกินไป กรุณารออีก ${lock.minutesLeft} นาที` };
+  const status = await lockStatus(ip);
+  if (status.locked) return { ok: false, status: 429, error: `ใส่รหัสผิดหลายครั้งเกินไป กรุณารออีก ${status.minutesLeft} นาที` };
 
-  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(String(username ?? '').trim());
+  const attempt = await countAttempt(ip);
+  if (attempt > MAX_FAILURES) {
+    await lock(ip);
+    return { ok: false, status: 429, error: `ใส่รหัสผิดหลายครั้งเกินไป กรุณารออีก ${LOCK_MINUTES} นาที` };
+  }
+
+  const user = await prisma.user.findUnique({ where: { username: String(username ?? '').replace(/\0/g, '').trim() } });
 
   // ถึงไม่เจอ user ก็ยังคำนวณ scrypt ให้เสียเวลาเท่ากัน จะได้ไม่รู้ว่าชื่อผู้ใช้มีจริงหรือไม่
   const salt = user?.salt ?? hex(crypto.randomBytes(16));
   const candidate = await scrypt(String(password ?? ''), salt);
-  const matches = user ? safeEqual(candidate, user.password_hash) : false;
+  const matches = user ? safeEqual(candidate, user.passwordHash) : false;
 
   if (!matches) {
-    const { shouldLock, remaining } = recordFailure(ip);
+    const shouldLock = attempt >= MAX_FAILURES;
+    if (shouldLock) await lock(ip);
     return {
       ok: false,
       status: 401,
       error: shouldLock
         ? `ใส่รหัสผิด ${MAX_FAILURES} ครั้งติด ระบบล็อกไว้ ${LOCK_MINUTES} นาที`
-        : `ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (เหลืออีก ${remaining} ครั้ง)`,
+        : `ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (เหลืออีก ${MAX_FAILURES - attempt} ครั้ง)`,
     };
   }
 
-  clearFailures(ip);
-  db.prepare('UPDATE users SET last_login_at = ? WHERE id = ?').run(new Date().toISOString(), user.id);
-  return { ok: true, user: { id: user.id, username: user.username }, token: createSession(user.id, userAgent) };
+  await clearFailures(ip);
+  await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  return { ok: true, user: { id: user.id, username: user.username }, token: await createSession(user.id, userAgent) };
 }
 
-export function createSession(userId, userAgent) {
+export async function createSession(userId, userAgent) {
   const token = crypto.randomBytes(32).toString('base64url');
-  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000).toISOString();
-  db.prepare('INSERT INTO sessions (token, user_id, created_at, expires_at, user_agent) VALUES (?, ?, ?, ?, ?)')
-    .run(sha256(token), userId, new Date().toISOString(), expiresAt, String(userAgent ?? '').slice(0, 200));
-  return { token, expiresAt };
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 86400_000);
+  await prisma.session.create({
+    data: { tokenHash: sha256(token), userId, expiresAt, userAgent: String(userAgent ?? '').slice(0, 200) },
+  });
+  return { token, expiresAt: expiresAt.toISOString() };
 }
 
-export function resolveSession(token) {
+export async function resolveSession(token) {
   if (!token) return null;
-  const row = db.prepare(`
-    SELECT s.expires_at, u.id, u.username, u.last_login_at
-    FROM sessions s JOIN users u ON u.id = s.user_id
-    WHERE s.token = ?
-  `).get(sha256(token));
+  const tokenHash = sha256(token);
+  const row = await prisma.session.findUnique({ where: { tokenHash }, include: { user: true } });
   if (!row) return null;
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(sha256(token));
+  if (row.expiresAt.getTime() < Date.now()) {
+    await prisma.session.deleteMany({ where: { tokenHash } });
     return null;
   }
-  return { id: row.id, username: row.username, lastLoginAt: row.last_login_at };
+  return { id: row.user.id, username: row.user.username, lastLoginAt: row.user.lastLoginAt?.toISOString() ?? null };
 }
 
-export function destroySession(token) {
-  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(sha256(token));
+export async function destroySession(token) {
+  if (token) await prisma.session.deleteMany({ where: { tokenHash: sha256(token) } });
 }
 
 export async function changePassword(userId, current, next) {
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return { ok: false, error: 'ไม่พบบัญชีผู้ใช้' };
 
   const candidate = await scrypt(String(current ?? ''), user.salt);
-  if (!safeEqual(candidate, user.password_hash)) return { ok: false, error: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
+  if (!safeEqual(candidate, user.passwordHash)) return { ok: false, error: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
 
   const strength = checkPasswordStrength(next);
   if (!strength.ok) return { ok: false, error: strength.problems.join(' · ') };
@@ -168,19 +179,18 @@ export async function changePassword(userId, current, next) {
   const passwordHash = await scrypt(next, salt);
 
   // เปลี่ยนรหัสแล้วต้องเตะทุกเซสชันออก แล้วออกใหม่ให้เฉพาะเครื่องนี้
-  const apply = db.transaction(() => {
-    db.prepare('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?').run(passwordHash, salt, userId);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
-  });
-  apply();
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash, salt } }),
+    prisma.session.deleteMany({ where: { userId } }),
+  ]);
 
   return { ok: true };
 }
 
 /* ───────────── middleware ───────────── */
 
-export function requireAuth(req, res, next) {
-  const user = resolveSession(req.cookies?.[SESSION_COOKIE]);
+export async function requireAuth(req, res, next) {
+  const user = await resolveSession(req.cookies?.[SESSION_COOKIE]);
   if (!user) {
     res.status(401).json({ error: 'ต้องเข้าสู่ระบบก่อน' });
     return;

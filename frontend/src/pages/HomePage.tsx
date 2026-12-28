@@ -1,6 +1,6 @@
 import React from 'react';
 import { useShop } from '../context/ShopContext';
-import { CHARM_PRODUCTS } from '../data/mockData';
+import { useStorefrontData } from '../context/StorefrontContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -15,6 +15,8 @@ export const HomePage: React.FC = () => {
   const { navigateTo, addToCart } = useShop();
   const { t, tBadge } = useLanguage();
   const { formatPrice } = useCurrency();
+  const { products } = useStorefrontData();
+  const homeProducts = [...products].sort((a, b) => Number(!!b.isFeatured) - Number(!!a.isFeatured)).slice(0, 8);
 
   return (
     <div className="bg-paper text-cobalt">
@@ -50,7 +52,8 @@ export const HomePage: React.FC = () => {
             <button onClick={() => navigateTo('shop')} className="link-mono self-start sm:self-auto">{t('home.viewAll')} →</button>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 sm:gap-x-6 gap-y-10 mt-10">
-            {CHARM_PRODUCTS.slice(0, 8).map((product) => (
+            {homeProducts.length === 0 && <p className="col-span-full text-sm text-inkmuted py-10">{t('store.noProducts')}</p>}
+            {homeProducts.map((product) => (
               <article key={product.id} className="group flex flex-col">
                 <div className="relative aspect-square bg-stonewarm border border-hairline overflow-hidden mb-3.5">
                   <button onClick={() => navigateTo('product', product.id)} className="block w-full h-full" aria-label={product.name}>
@@ -59,8 +62,8 @@ export const HomePage: React.FC = () => {
                   {product.badge && (
                     <span className="absolute top-3 left-3 bg-paper/95 text-cobalt border border-cobalt/20 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]">{tBadge(product.badge)}</span>
                   )}
-                  <button onClick={() => addToCart(product)} className="hidden md:block absolute inset-x-0 bottom-0 bg-cobalt/95 hover:bg-cobalt-deep text-paper py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] translate-y-full group-hover:translate-y-0 focus:translate-y-0 transition-transform duration-200">
-                    + {t('products.add')}
+                  <button disabled={(product.stock ?? 0) <= 0} onClick={() => addToCart(product)} className="disabled:opacity-60 disabled:cursor-not-allowed hidden md:block absolute inset-x-0 bottom-0 bg-cobalt/95 hover:bg-cobalt-deep text-paper py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] translate-y-full group-hover:translate-y-0 focus:translate-y-0 transition-transform duration-200">
+                    {(product.stock ?? 0) <= 0 ? t('store.soldOut') : `+ ${t('products.add')}`}
                   </button>
                 </div>
                 <button onClick={() => navigateTo('product', product.id)} className="text-left text-[14px] font-medium leading-snug hover:text-inkmuted">{product.name}</button>

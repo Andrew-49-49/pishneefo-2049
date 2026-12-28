@@ -5,10 +5,7 @@ import { LOCALES } from '../i18n';
 import type { Locale } from '../i18n';
 import { useRedirectIfAuthed } from './AdminGate';
 import { ADMIN_HOME, goTo } from './nav';
-import { DEMO_EMAIL, DEMO_PASSWORD, tryDemoLogin } from './session';
 import { Emblem, fieldCls, labelCls } from './ui';
-
-if (import.meta.env.DEV) console.info('[admin] dev demo login:', DEMO_EMAIL, '/', DEMO_PASSWORD);
 
 const mono = 'font-mono text-[11px] uppercase tracking-[0.14em]';
 
@@ -27,7 +24,6 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setError('');
     if (!email.trim() || !password) { setError(t('adminLogin.errorRequired')); return; }
-    if (tryDemoLogin(email, password)) { goTo(ADMIN_HOME); return; }
     setBusy(true);
     try {
       // The backend identifies accounts by `username`; the email is sent as that field.
@@ -35,7 +31,9 @@ export const LoginPage: React.FC = () => {
       goTo(ADMIN_HOME);
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
-      setError(status === 0 ? t('adminLogin.errorNetwork') : status === 404 ? t('adminLogin.errorNoAccount') : t('adminLogin.errorInvalid'));
+      // no account yet: it is created once on the first-run screen (/#admin)
+      const noAccount = status === 401 && await api.auth.status().then((s) => !s.hasAccount, () => false);
+      setError(status === 0 || status >= 500 ? t('adminLogin.errorNetwork') : noAccount ? t('adminLogin.errorNoAccount') : status === 429 ? (err as ApiError).message : t('adminLogin.errorInvalid'));
       setBusy(false);
     }
   };
@@ -106,12 +104,6 @@ export const LoginPage: React.FC = () => {
             </span>
             <span className="text-xs text-cobalt">{t('adminLogin.keepSigned')}</span>
           </label>
-
-          {import.meta.env.DEV && (
-            <p className="mt-5 border border-dashed border-hairline px-3 py-2.5 font-mono text-[10px] leading-relaxed text-inkmuted">
-              DEV ONLY — demo sign-in: <span className="text-cobalt">{DEMO_EMAIL}</span> / <span className="text-cobalt">{DEMO_PASSWORD}</span>
-            </p>
-          )}
 
           <button type="submit" disabled={busy} className="mt-7 w-full bg-cobalt hover:bg-cobalt-deep disabled:opacity-60 text-paper py-3.5 font-mono text-xs uppercase tracking-[0.14em] transition-colors">
             {busy ? t('adminLogin.submitting') : t('adminLogin.submit')}

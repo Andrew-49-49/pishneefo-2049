@@ -10,11 +10,23 @@
     "dev": "node --watch server/index.js",
     "start": "node server/start-production.js",
     "test": "node tests/run-api.mjs",
-    "test:api": "node tests/run-api.mjs"
+    "test:api": "node tests/run-api.mjs",
+    "test:integrity": "node tests/integrity-test.mjs",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "node server/seed.js",
+    "db:migrate-sqlite": "node scripts/migrate-sqlite.mjs",
+    "postinstall": "prisma generate",
+    "test:postgres": "node tests/postgres-test.mjs"
   },
   "dependencies": {
-    "better-sqlite3": "^12.11.1",
+    "@prisma/client": "^6.19.3",
     "cookie-parser": "^1.4.7",
     "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "better-sqlite3": "^12.11.1",
+    "prisma": "^6.19.3"
   }
 }

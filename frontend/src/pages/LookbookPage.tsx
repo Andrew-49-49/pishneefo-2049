@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { ArrowRight, Clock, Share2, Sparkles, X } from 'lucide-react';
 import { useShop } from '../context/ShopContext';
-import { LOOKBOOK_ARTICLES } from '../data/mockData';
+import { useStorefrontData } from '../context/StorefrontContext';
 import { LookbookArticle } from '../types';
 import { useLanguage } from '../context/LanguageContext';
 
 export const LookbookPage: React.FC = () => {
   const { navigateTo, showNotification } = useShop();
-  const { t, messages } = useLanguage();
-  const copy = (id: string) => messages.journal.articles[('article' + id.replace(/\D/g, '')) as 'article1'];
+  const { t } = useLanguage();
+  const { journal: LOOKBOOK_ARTICLES } = useStorefrontData();
   const [activeArticle, setActiveArticle] = useState<LookbookArticle | null>(null);
 
   return (
@@ -25,9 +25,10 @@ export const LookbookPage: React.FC = () => {
       </section>
 
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        {LOOKBOOK_ARTICLES.length === 0 && <p className="text-center text-sm text-slate-500 py-10">{t('store.noStories')}</p>}
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {LOOKBOOK_ARTICLES.map((raw) => { const article = { ...raw, ...copy(raw.id) }; return (
-            <button key={article.id} onClick={() => setActiveArticle({ ...raw, ...copy(raw.id) })} className="group text-left rounded-[28px] overflow-hidden border border-sky-100 bg-white shadow-[0_12px_35px_rgba(14,165,233,.06)] hover:shadow-[0_18px_45px_rgba(14,165,233,.12)] transition-all">
+          {LOOKBOOK_ARTICLES.map((article) => { return (
+            <button key={article.id} onClick={() => setActiveArticle(article)} className="group text-left rounded-[28px] overflow-hidden border border-sky-100 bg-white shadow-[0_12px_35px_rgba(14,165,233,.06)] hover:shadow-[0_18px_45px_rgba(14,165,233,.12)] transition-all">
               <div className="aspect-[1.35] overflow-hidden bg-sky-50"><img src={article.image} alt={article.title} className="w-full h-full object-cover group-hover:scale-105 transition duration-700" /></div>
               <div className="p-5">
                 <div className="flex items-center justify-between gap-3 text-[10px] uppercase tracking-[0.12em] text-sky-500 font-bold"><span>{article.category}</span><span className="normal-case tracking-normal font-medium text-slate-400 inline-flex items-center gap-1"><Clock className="w-3 h-3" />{article.readTime}</span></div>

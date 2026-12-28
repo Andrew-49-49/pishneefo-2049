@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useShop } from '../context/ShopContext';
-import { CHARM_PRODUCTS } from '../data/mockData';
+import { useStorefrontData } from '../context/StorefrontContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { CategoryType, MaterialType, PriceRangeType } from '../types';
 import { useLanguage } from '../context/LanguageContext';
@@ -16,6 +16,7 @@ export const ShopPage: React.FC = () => {
   } = useShop();
   const { t, tCategory, tMaterial, tBadge } = useLanguage();
   const { formatPrice } = useCurrency();
+  const { products: CHARM_PRODUCTS } = useStorefrontData();
   const [sort, setSort] = useState<'featured' | 'low' | 'high' | 'newest'>('featured');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -36,7 +37,7 @@ export const ShopPage: React.FC = () => {
     if (sort === 'high') return [...items].sort((a, b) => b.price - a.price);
     if (sort === 'newest') return [...items].sort((a, b) => Number(b.badge === 'New') - Number(a.badge === 'New'));
     return [...items].sort((a, b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)));
-  }, [searchQuery, selectedCategory, materialFilter, priceFilter, sort]);
+  }, [CHARM_PRODUCTS, searchQuery, selectedCategory, materialFilter, priceFilter, sort]);
 
   const clearFilters = () => {
     setSelectedCategory('All');
@@ -178,13 +179,13 @@ export const ShopPage: React.FC = () => {
                       <img src={product.image} alt={product.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
                     </button>
                     {product.badge && <span className="absolute top-2.5 left-2.5 bg-paper/95 text-cobalt border border-cobalt/20 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em]">{tBadge(product.badge)}</span>}
-                    <button onClick={() => addToCart(product)} className="hidden md:block absolute inset-x-0 bottom-0 bg-cobalt/95 hover:bg-cobalt-deep text-paper py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] translate-y-full group-hover:translate-y-0 focus:translate-y-0 transition-transform duration-200">+ {t('products.add')}</button>
+                    <button disabled={(product.stock ?? 0) <= 0} onClick={() => addToCart(product)} className="disabled:opacity-60 disabled:cursor-not-allowed hidden md:block absolute inset-x-0 bottom-0 bg-cobalt/95 hover:bg-cobalt-deep text-paper py-2.5 font-mono text-[10px] uppercase tracking-[0.14em] translate-y-full group-hover:translate-y-0 focus:translate-y-0 transition-transform duration-200">+ {t('products.add')}</button>
                   </div>
                   <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-inkmuted">{tMaterial(product.material)}</span>
                   <button onClick={() => navigateTo('product', product.id)} className="text-left text-[13.5px] font-medium leading-snug mt-0.5 hover:text-inkmuted">{product.name}</button>
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <div className="font-mono text-xs font-medium">{formatPrice(product.price)}{product.originalPrice && <span className="text-inkmuted/60 line-through text-[11px] ml-2 font-normal">{formatPrice(product.originalPrice)}</span>}</div>
-                    <button onClick={() => addToCart(product)} className="font-mono text-[10px] uppercase tracking-[0.12em] border-b border-sunbrand hover:border-cobalt pb-0.5 transition-colors">{t('products.add')}</button>
+                    <button disabled={(product.stock ?? 0) <= 0} onClick={() => addToCart(product)} className="disabled:opacity-50 disabled:cursor-not-allowed font-mono text-[10px] uppercase tracking-[0.12em] border-b border-sunbrand hover:border-cobalt pb-0.5 transition-colors">{t('products.add')}</button>
                   </div>
                 </article>
               ))}

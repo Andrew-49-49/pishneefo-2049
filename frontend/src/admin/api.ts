@@ -1,4 +1,4 @@
-import { AdminDB, AdminProduct, AboutContent, FaqItem, JournalArticle, Order, OrderStatus, Settings } from './types';
+import { AdminDB, AdminProduct, AboutContent, BraceletBase, FaqItem, JournalArticle, Order, OrderStatus, Settings } from './types';
 
 /**
  * ตัวเรียก REST API ของหลังบ้าน
@@ -77,14 +77,26 @@ export const api = {
   products: {
     create: (input: ProductInput) => send<AdminProduct>('POST', '/products', input),
     update: (id: string, input: ProductInput) => send<AdminProduct>('PUT', `/products/${encodeURIComponent(id)}`, input),
-    patch: (id: string, fields: { stock?: number; active?: boolean }) =>
+    patch: (id: string, fields: { stock?: number; stockDelta?: number; active?: boolean }) =>
       send<AdminProduct>('PATCH', `/products/${encodeURIComponent(id)}`, fields),
     remove: (id: string) => send<{ ok: true }>('DELETE', `/products/${encodeURIComponent(id)}`),
   },
 
   orders: {
-    patch: (id: string, fields: { status?: OrderStatus; internalNote?: string }) =>
+    patch: (id: string, fields: {
+      status?: OrderStatus; internalNote?: string;
+      fulfillmentStatus?: Order['fulfillmentStatus']; paymentStatus?: Order['paymentStatus']; trackingNumber?: string;
+    }) =>
       send<Order>('PATCH', `/orders/${encodeURIComponent(id)}`, fields),
+  },
+
+  braceletBases: {
+    save: (finishId: string, fields: { stock?: number | null; active?: boolean }) =>
+      send<BraceletBase>('PUT', `/bracelet-bases/${encodeURIComponent(finishId)}`, fields),
+  },
+
+  uploads: {
+    image: (file: File) => request<{ url: string }>('/uploads', { method: 'POST', body: file, headers: { 'Content-Type': file.type } }),
   },
 
   journal: {

@@ -26,9 +26,7 @@ Frontend: `npm run build`, `npm run lint`, `npm run preview`. Backend: `npm star
 
 ## Configuration
 
-See each application's `.env.example`. Vite automatically loads `frontend/.env`. Backend variables must be supplied in the process environment; on Node versions supporting it, `node --env-file=.env server/index.js` loads `backend/.env`. Merely copying the backend example does not load it.
-
-SQLite belongs exclusively to `backend/data/`. Relative DATA_DIR and DB_PATH values resolve from the backend directory, independent of the current working directory. No database was present in the supplied archive; the existing seed logic initializes it on first start.
+See each application's `.env.example`. Vite loads `frontend/.env`; the backend loads `backend/.env` itself.
 
 ## Production
 
@@ -36,16 +34,22 @@ Build and deploy `frontend/dist/` to a static web server. Route `/api` on the sa
 
 ## Tests
 
+Tests need a disposable PostgreSQL database in `TEST_DATABASE_URL` (see [docs/DATABASE.md](docs/DATABASE.md#local-development)); they never use `DATABASE_URL`.
+
 ```sh
 cd backend
-npm test
+npm test && npm run test:integrity && npm run test:postgres
 cd ../frontend
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The API test uses Bash and curl (on Windows use Git Bash/WSL). The Node test runners start isolated servers on free ports with temporary SQLite databases; they never delete `backend/data/` or kill unrelated processes. Browser suites live in frontend/tests, including the suite named backend-test.mjs because it tests backend features through the UI. Browser integration tests require dependencies installed in both apps; ordinary frontend build/start does not depend on the backend package.
+The API test uses Bash and curl (on Windows use Git Bash/WSL). The runners start isolated servers on free ports.
 
 Historical ADMIN.md and LEGACY_BACKEND.md are retained for feature reference. Their old combined-project launch/deployment instructions are superseded by these READMEs.
 
 Proxy regression without a browser: run `npm run test:proxy` in frontend/ (requires both apps installed, Bash, and curl).
+
+## Database
+
+The backend runs on PostgreSQL through Prisma. Set `DATABASE_URL` in `backend/.env`, run `npm run db:deploy` in `backend/`, and (once) `npm run db:migrate-sqlite` to bring over the old SQLite data. Schema, API, order rules, tests, backup, rollback and deployment are in [docs/DATABASE.md](docs/DATABASE.md).
